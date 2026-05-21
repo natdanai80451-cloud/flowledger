@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlowLedger — บัญชีรายรับรายจ่าย</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Sarabun:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #0d0f12;
+    --bg2:       #13161b;
+    --bg3:       #1a1e25;
+    --bg4:       #222730;
+    --border:    #2a2f3a;
+    --border2:   #353c4a;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --dim:       #475569;
+    --green:     #22d3a0;
+    --green-dim: #0f4f3c;
+    --red:       #f87171;
+    --red-dim:   #4c1d1d;
+    --amber:     #fbbf24;
+    --amber-dim: #3d2e0a;
+    --blue:      #60a5fa;
+    --blue-dim:  #1e3a5f;
+    --mono:      'JetBrains Mono', monospace;
+    --sans:      'Sarabun', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { font-size: 14px; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-weight: 400;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* ── LAYOUT ── */
+  .shell {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 1.5rem 4rem;
+  }
+
+  /* ── HEADER ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 0;
+    margin-bottom: 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -.02em;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+  }
+
+  .logo-dot { color: var(--green); }
+
+  .header-meta {
+    font-family: var(--mono);
+    font-size: .7rem;
+    color: var(--muted);
+    text-align: right;
+    line-height: 1.8;
+  }
+
+  /* ── KPI STRIP ── */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: .75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .kpi {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem 1.1rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .kpi::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .kpi.k-balance::before { background: var(--green); }
+  .kpi.k-income::before  { background: var(--green); opacity: .5; }
+  .kpi.k-expense::before { background: var(--red); opacity: .7; }
+  .kpi.k-count::before   { background: var(--blue); opacity: .5; }
+  .kpi.k-piggy::before   { background: var(--amber); opacity: .7; }
+
+  .kpi-label {
+    font-family: var(--mono);
+    font-size: .65rem;
+    font-weight: 400;
+    color: var(--muted);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin-bottom: .4rem;
+  }
+
+  .kpi-value {
+    font-family: var(--mono);
+    font-size: 1.45rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -.03em;
+  }
+
+  .kpi-sub {
+    font-family: var(--mono);
+    font-size: .65rem;
+    color: var(--dim);
+    margin-top: .35rem;
+  }
+
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+  .neu { color: var(--text); }
+  .blu { color: var(--blue); }
+
+  /* ── MAIN GRID ── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 1rem;
+    align-items: start;
+  }
+
+  /* ── PANEL ── */
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .panel-head {
+    padding: .65rem 1rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: .7rem;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  .panel-body { padding: 1rem; }
+
+  /* ── FORM ── */
+  .field { margin-bottom: .75rem; }
+
+  .field-label {
+    font-family: var(--mono);
+    font-size: .65rem;
+    color: var(--muted);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    margin-bottom: .3rem;
+    display: block;
+  }
+
+  input, select, textarea {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: .8rem;
+    padding: .5rem .7rem;
+    outline: none;
+    transition: border-color .15s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--border2);
+    background: var(--bg4);
+  }
+
+  input[type=number] { -moz-appearance: textfield; }
+  input[type=number]::-webkit-inner-spin-button { display: none; }
+
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2364748b' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right .7rem center;
+    padding-right: 2rem;
+    cursor: pointer;
+  }
+
+  select option { background: var(--bg3); }
+
+  /* ── TYPE TOGGLE ── */
+  .type-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .4rem;
+    margin-bottom: .75rem;
+  }
+
+  .type-btn {
+    padding: .55rem;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg3);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: .75rem;
+    font-weight: 500;
+    cursor: pointer;
+    letter-spacing: .04em;
+    transition: all .15s;
+    text-align: center;
+  }
+
+  .type-btn:hover { border-color: var(--border2); color: var(--text); }
+  .type-btn.t-income  { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+  .type-btn.t-expense { border-color: var(--red);   color: var(--red);   background: var(--red-dim);  }
+
+  /* ── SUBMIT BTN ── */
+  .submit-btn {
+    width: 100%;
+    padding: .6rem;
+    background: var(--bg4);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: .75rem;
+    font-weight: 500;
+    cursor: pointer;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    transition: all .15s;
+    margin-top: .25rem;
+  }
+
+  .submit-btn:hover {
+    background: var(--bg3);
+    border-color: var(--green);
+    color: var(--green);
+  }
+
+  .submit-btn:active { transform: scale(.985); }
+
+  /* ── TOOLBAR ── */
+  .toolbar {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+  }
+
+  .toolbar input {
+    width: 160px;
+    font-size: .7rem;
+    padding: .35rem .6rem;
+  }
+
+  .toolbar select {
+    width: 110px;
+    font-size: .7rem;
+    padding: .35rem .6rem;
+  }
+
+  .icon-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--muted);
+    font-size: .7rem;
+    font-family: var(--mono);
+    padding: .35rem .65rem;
+    cursor: pointer;
+    letter-spacing: .04em;
+    transition: all .15s;
+    white-space: nowrap;
+  }
+
+  .icon-btn:hover { border-color: var(--border2); color: var(--text); }
+
+  /* ── TABLE ── */
+  .tbl-wrap {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: .72rem;
+  }
+
+  thead tr {
+    border-bottom: 1px solid var(--border);
+  }
+
+  th {
+    text-align: left;
+    padding: .55rem .75rem;
+    color: var(--muted);
+    font-weight: 400;
+    font-size: .65rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    user-select: none;
+    cursor: pointer;
+  }
+
+  th:hover { color: var(--text); }
+
+  th.sort-asc::after  { content: ' ↑'; color: var(--green); }
+  th.sort-desc::after { content: ' ↓'; color: var(--green); }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background .1s;
+  }
+
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--bg3); }
+
+  td {
+    padding: .55rem .75rem;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  td.desc-col { max-width: 200px; overflow: hidden; text-overflow: ellipsis; font-family: var(--sans); }
+
+  .badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: .6rem;
+    font-weight: 500;
+    padding: .15rem .5rem;
+    border-radius: 3px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+  }
+
+  .badge-income  { background: var(--green-dim); color: var(--green); border: 1px solid #1a5c44; }
+  .badge-expense { background: var(--red-dim);   color: var(--red);   border: 1px solid #5c2424; }
+
+  .cat-pill {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: .6rem;
+    padding: .1rem .45rem;
+    border-radius: 3px;
+    background: var(--bg4);
+    border: 1px solid var(--border2);
+    color: var(--dim);
+  }
+
+  .amt { font-weight: 500; }
+
+  .del-btn {
+    background: none;
+    border: none;
+    color: var(--border2);
+    cursor: pointer;
+    font-size: .85rem;
+    padding: .1rem .3rem;
+    border-radius: 3px;
+    transition: all .12s;
+    line-height: 1;
+  }
+
+  .del-btn:hover { color: var(--red); background: var(--red-dim); }
+
+  .empty-row td {
+    text-align: center;
+    color: var(--muted);
+    padding: 3rem;
+    font-size: .75rem;
+    letter-spacing: .04em;
+  }
+
+  /* ── PAGINATION ── */
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .65rem 1rem;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: .65rem;
+    color: var(--muted);
+  }
+
+  .pg-btns { display: flex; gap: .3rem; }
+
+  .pg-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: .65rem;
+    padding: .25rem .55rem;
+    cursor: pointer;
+    transition: all .12s;
+  }
+
+  .pg-btn:hover:not(:disabled) { border-color: var(--border2); color: var(--text); }
+  .pg-btn.active { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+  .pg-btn:disabled { opacity: .35; cursor: default; }
+
+  /* ── CHART PANEL ── */
+  .chart-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    margin-bottom: .5rem;
+    font-family: var(--mono);
+    font-size: .65rem;
+  }
+
+  .bar-label { width: 70px; color: var(--dim); text-align: right; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { flex: 1; height: 14px; background: var(--bg3); border-radius: 2px; overflow: hidden; position: relative; }
+  .bar-fill  { height: 100%; border-radius: 2px; transition: width .4s cubic-bezier(.25,.46,.45,.94); }
+  .bar-val   { width: 70px; flex-shrink: 0; color: var(--muted); text-align: right; }
+
+  /* ── MONTHLY TREND ── */
+  .sparkline-wrap {
+    width: 100%;
+    height: 90px;
+    position: relative;
+  }
+
+  svg.spark { width: 100%; height: 100%; overflow: visible; }
+
+  /* ── EXPORT ROW ── */
+  .export-row {
+    display: flex;
+    gap: .5rem;
+    padding: .65rem 1rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .export-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: .65rem;
+    padding: .35rem .75rem;
+    cursor: pointer;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    transition: all .15s;
+  }
+
+  .export-btn:hover { border-color: var(--border2); color: var(--text); }
+
+  /* ── TOASTS ── */
+  #toast {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    background: var(--bg4);
+    border: 1px solid var(--border2);
+    border-radius: 5px;
+    padding: .6rem 1rem;
+    font-family: var(--mono);
+    font-size: .72rem;
+    color: var(--text);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: all .2s;
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  #toast.show { opacity: 1; transform: translateY(0); }
+
+  /* ── STATUS BAR ── */
+  .statusbar {
+    font-family: var(--mono);
+    font-size: .62rem;
+    color: var(--muted);
+    display: flex;
+    gap: 1.5rem;
+    padding: .5rem 0 0;
+  }
+
+  .statusbar span { display: flex; align-items: center; gap: .3rem; }
+
+  /* ── NOTE STRIP ── */
+  .note-strip {
+    background: var(--amber-dim);
+    border: 1px solid #5c4412;
+    border-radius: 4px;
+    padding: .45rem .75rem;
+    font-family: var(--mono);
+    font-size: .65rem;
+    color: var(--amber);
+    margin-bottom: 1rem;
+    letter-spacing: .02em;
+  }
+
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .kpi-strip { grid-template-columns: repeat(3, 1fr); }
+    .chart-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <header>
+    <div class="logo">
+      <span class="logo-dot">■</span> FlowLedger
+      <span style="font-size:.6rem;font-weight:300;color:var(--muted);margin-left:.5rem">v1.0.0</span>
+    </div>
+    <div class="header-meta">
+      <div id="clock">--:--:--</div>
+      <div id="dateline">บัญชีรายรับรายจ่าย</div>
+    </div>
+  </header>
+
+  <div class="note-strip">⚠ ข้อมูลถูกบันทึกใน localStorage ของเบราว์เซอร์นี้ — ข้ามอุปกรณ์ใช้ปุ่ม Export CSV</div>
+
+  <!-- KPI -->
+  <div class="kpi-strip">
+    <div class="kpi k-balance">
+      <div class="kpi-label">NET BALANCE</div>
+      <div class="kpi-value" id="kpi-balance">฿0</div>
+      <div class="kpi-sub" id="kpi-balance-sub">—</div>
+    </div>
+    <div class="kpi k-income">
+      <div class="kpi-label">INCOME</div>
+      <div class="kpi-value pos" id="kpi-income">฿0</div>
+      <div class="kpi-sub" id="kpi-income-sub">0 รายการ</div>
+    </div>
+    <div class="kpi k-expense">
+      <div class="kpi-label">EXPENSE</div>
+      <div class="kpi-value neg" id="kpi-expense">฿0</div>
+      <div class="kpi-sub" id="kpi-expense-sub">0 รายการ</div>
+    </div>
+    <div class="kpi k-count">
+      <div class="kpi-label">SAVINGS RATE</div>
+      <div class="kpi-value blu" id="kpi-rate">—</div>
+      <div class="kpi-sub">รายรับที่เหลือเก็บ</div>
+    </div>
+    <div class="kpi k-piggy">
+      <div class="kpi-label">🐷 ยอดในกระปุก</div>
+      <div class="kpi-value" id="kpi-piggy" style="color:var(--amber)">฿0</div>
+      <div class="kpi-sub" id="kpi-piggy-sub">0 ครั้งที่หยอด</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+
+    <!-- LEFT: FORM -->
+    <div>
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">NEW ENTRY</span>
+          <span style="font-family:var(--mono);font-size:.6rem;color:var(--muted)" id="entry-count">0 records</span>
+        </div>
+        <div class="panel-body">
+          <div class="type-row">
+            <button class="type-btn t-income" id="btn-income" onclick="setType('income')">▲ INCOME</button>
+            <button class="type-btn" id="btn-expense" onclick="setType('expense')">▼ EXPENSE</button>
+          </div>
+
+          <div class="field">
+            <label class="field-label">DATE</label>
+            <input type="date" id="f-date">
+          </div>
+
+          <div class="field">
+            <label class="field-label">DESCRIPTION</label>
+            <input type="text" id="f-desc" placeholder="รายละเอียด..." maxlength="100" autocomplete="off">
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
+            <div class="field">
+              <label class="field-label">CATEGORY</label>
+              <select id="f-cat">
+                <optgroup label="— รายรับ —">
+                  <option value="เงินเดือน">เงินเดือน</option>
+                  <option value="ธุรกิจ">ธุรกิจ</option>
+                  <option value="ลงทุน">ลงทุน</option>
+                  <option value="ฟรีแลนซ์">ฟรีแลนซ์</option>
+                  <option value="โบนัส">โบนัส</option>
+                  <option value="แตกกระปุก">แตกกระปุก 🐷</option>
+                </optgroup>
+                <optgroup label="— รายจ่าย —">
+                  <option value="อาหาร">อาหาร</option>
+                  <option value="เดินทาง">เดินทาง</option>
+                  <option value="ที่พัก">ที่พัก</option>
+                  <option value="บันเทิง">บันเทิง</option>
+                  <option value="สุขภาพ">สุขภาพ</option>
+                  <option value="ช็อปปิ้ง">ช็อปปิ้ง</option>
+                  <option value="สาธารณูปโภค">สาธารณูปโภค</option>
+                  <option value="ประกัน">ประกัน</option>
+                  <option value="หยอดกระปุก">หยอดกระปุก 🐷</option>
+                  <option value="อื่นๆ">อื่นๆ</option>
+                </optgroup>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label">AMOUNT (฿)</label>
+              <input type="number" id="f-amt" placeholder="0.00" step="0.01" min="0">
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label">NOTE (optional)</label>
+            <input type="text" id="f-note" placeholder="บันทึกเพิ่มเติม..." maxlength="200" autocomplete="off">
+          </div>
+
+          <button class="submit-btn" onclick="addEntry()">+ ADD ENTRY  [Enter]</button>
+        </div>
+
+        <!-- CHARTS -->
+        <div style="border-top:1px solid var(--border);padding:1rem">
+          <div style="font-family:var(--mono);font-size:.62rem;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:.75rem">EXPENSE BY CATEGORY</div>
+          <div id="cat-chart"><div style="font-family:var(--mono);font-size:.65rem;color:var(--muted);text-align:center;padding:1.5rem 0">no data</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: TABLE -->
+    <div>
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">LEDGER</span>
+          <div class="toolbar">
+            <input type="text" id="search" placeholder="search..." oninput="applyFilters()">
+            <select id="filter-type" onchange="applyFilters()">
+              <option value="">ALL TYPES</option>
+              <option value="income">INCOME</option>
+              <option value="expense">EXPENSE</option>
+            </select>
+            <select id="filter-cat" onchange="applyFilters()">
+              <option value="">ALL CATS</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th onclick="sortBy('date')" id="th-date">DATE</th>
+                <th>TYPE</th>
+                <th>DESCRIPTION</th>
+                <th>CATEGORY</th>
+                <th onclick="sortBy('amt')" id="th-amt">AMOUNT</th>
+                <th>NOTE</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <div id="pg-info" style="font-family:var(--mono);font-size:.62rem;color:var(--muted)">0–0 of 0</div>
+          <div class="pg-btns" id="pg-btns"></div>
+        </div>
+
+        <div class="export-row">
+          <button class="export-btn" onclick="exportCSV()">⬇ Export CSV</button>
+          <button class="export-btn" onclick="exportJSON()">⬇ Export JSON</button>
+          <button class="export-btn" onclick="importFile()">⬆ Import JSON</button>
+          <input type="file" id="import-input" accept=".json" style="display:none" onchange="handleImport(event)">
+          <button class="export-btn" onclick="clearAll()" style="margin-left:auto;color:var(--red)">✕ Clear All</button>
+        </div>
+      </div>
+
+      <!-- TREND CHART -->
+      <div class="panel" style="margin-top:1rem">
+        <div class="panel-head"><span class="panel-title">MONTHLY TREND (last 6 months)</span></div>
+        <div style="padding:1rem">
+          <div class="sparkline-wrap" id="trend-wrap">
+            <svg class="spark" id="trend-svg"></svg>
+          </div>
+          <div id="trend-legend" style="display:flex;gap:1.5rem;margin-top:.5rem;font-family:var(--mono);font-size:.6rem;color:var(--muted)"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="statusbar">
+    <span id="sb-total">total: 0</span>
+    <span id="sb-filtered">filtered: 0</span>
+    <span id="sb-sort">sort: date ↓</span>
+    <span id="sb-saved" style="margin-left:auto;color:var(--green)">● saved</span>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+// ──────────────────────────────────────────────
+//  STATE
+// ──────────────────────────────────────────────
+const STORE_KEY = 'flowledger_v2';
+let entries = [];
+let currentType = 'income';
+let sortKey = 'date';
+let sortDir = -1; // -1 = desc, 1 = asc
+let page = 0;
+const PAGE_SIZE = 15;
+let filtered = [];
+
+// ──────────────────────────────────────────────
+//  PERSISTENCE
+// ──────────────────────────────────────────────
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) entries = JSON.parse(raw);
+  } catch(e) { entries = []; }
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(entries));
+    flash('sb-saved', '● saved', 'var(--green)');
+  } catch(e) { toast('⚠ storage full'); }
+}
+
+// ──────────────────────────────────────────────
+//  CLOCK
+// ──────────────────────────────────────────────
+function tickClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('th-TH', {hour12: false});
+  document.getElementById('dateline').textContent =
+    now.toLocaleDateString('th-TH', {weekday:'short', year:'2-digit', month:'short', day:'numeric'});
+}
+setInterval(tickClock, 1000);
+tickClock();
+
+// ──────────────────────────────────────────────
+//  HELPERS
+// ──────────────────────────────────────────────
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+}
+
+function fmt(n) {
+  return '฿' + (+n).toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function fmtShort(n) {
+  if (Math.abs(n) >= 1e6) return '฿' + (n/1e6).toFixed(1) + 'M';
+  if (Math.abs(n) >= 1e3) return '฿' + (n/1e3).toFixed(1) + 'k';
+  return fmt(n);
+}
+
+function toast(msg, dur=2200) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), dur);
+}
+
+function flash(id, text, color) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = color;
+}
+
+// ──────────────────────────────────────────────
+//  TYPE TOGGLE
+// ──────────────────────────────────────────────
+function setType(t) {
+  currentType = t;
+  document.getElementById('btn-income').className  = 'type-btn' + (t==='income'  ? ' t-income'  : '');
+  document.getElementById('btn-expense').className = 'type-btn' + (t==='expense' ? ' t-expense' : '');
+}
+
+// ──────────────────────────────────────────────
+//  ADD ENTRY
+// ──────────────────────────────────────────────
+function addEntry() {
+  const date = document.getElementById('f-date').value;
+  const desc = document.getElementById('f-desc').value.trim();
+  const cat  = document.getElementById('f-cat').value;
+  const amt  = parseFloat(document.getElementById('f-amt').value);
+  const note = document.getElementById('f-note').value.trim();
+
+  if (!date) { toast('⚠ กรุณาระบุวันที่'); return; }
+  if (!desc) { toast('⚠ กรุณาระบุรายการ'); return; }
+  if (isNaN(amt) || amt <= 0) { toast('⚠ จำนวนเงินไม่ถูกต้อง'); return; }
+
+  entries.push({ id: uid(), date, desc, cat, amt, note, type: currentType, ts: Date.now() });
+  save();
+
+  document.getElementById('f-desc').value = '';
+  document.getElementById('f-amt').value  = '';
+  document.getElementById('f-note').value = '';
+
+  toast('✓ บันทึกแล้ว');
+  applyFilters();
+}
+
+// keyboard shortcut
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.activeElement.tagName !== 'BUTTON') addEntry();
+});
+
+// ──────────────────────────────────────────────
+//  DELETE
+// ──────────────────────────────────────────────
+function deleteEntry(id) {
+  entries = entries.filter(e => e.id !== id);
+  save();
+  applyFilters();
+  toast('✕ ลบแล้ว');
+}
+
+// ──────────────────────────────────────────────
+//  SORT
+// ──────────────────────────────────────────────
+function sortBy(key) {
+  if (sortKey === key) sortDir *= -1;
+  else { sortKey = key; sortDir = -1; }
+  document.getElementById('sb-sort').textContent = `sort: ${key} ${sortDir===-1?'↓':'↑'}`;
+  ['date','amt'].forEach(k => {
+    const th = document.getElementById('th-'+k);
+    if (th) th.className = sortKey===k ? (sortDir===-1?'sort-desc':'sort-asc') : '';
+  });
+  applyFilters();
+}
+
+// ──────────────────────────────────────────────
+//  FILTER + RENDER
+// ──────────────────────────────────────────────
+function applyFilters() {
+  const q    = document.getElementById('search').value.trim().toLowerCase();
+  const type = document.getElementById('filter-type').value;
+  const cat  = document.getElementById('filter-cat').value;
+
+  filtered = entries.filter(e => {
+    if (type && e.type !== type) return false;
+    if (cat  && e.cat  !== cat)  return false;
+    if (q && !e.desc.toLowerCase().includes(q) &&
+             !e.cat.toLowerCase().includes(q)  &&
+             !e.note.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (sortKey === 'date') return (a.date > b.date ? 1 : -1) * sortDir;
+    if (sortKey === 'amt')  return (a.amt  - b.amt)  * sortDir;
+    return 0;
+  });
+
+  page = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
+  renderTable();
+  renderKPI();
+  renderCatChart();
+  renderTrend();
+  renderCatFilter();
+
+  document.getElementById('sb-total').textContent    = `total: ${entries.length}`;
+  document.getElementById('sb-filtered').textContent = `filtered: ${filtered.length}`;
+  document.getElementById('entry-count').textContent = `${entries.length} records`;
+}
+
+// ──────────────────────────────────────────────
+//  TABLE RENDER
+// ──────────────────────────────────────────────
+function renderTable() {
+  const tbody = document.getElementById('tbody');
+  const start = page * PAGE_SIZE;
+  const slice = filtered.slice(start, start + PAGE_SIZE);
+
+  if (slice.length === 0) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="7">NO RECORDS FOUND</td></tr>`;
+  } else {
+    tbody.innerHTML = slice.map(e => `
+      <tr>
+        <td style="color:var(--muted)">${e.date}</td>
+        <td><span class="badge badge-${e.type}">${e.type==='income'?'IN':'OUT'}</span></td>
+        <td class="desc-col" title="${esc(e.desc)}">${esc(e.desc)}</td>
+        <td><span class="cat-pill">${esc(e.cat)}</span></td>
+        <td class="amt ${e.type==='income'?'pos':'neg'}">${e.type==='income'?'+':'-'}${fmt(e.amt)}</td>
+        <td style="color:var(--dim);max-width:120px;overflow:hidden;text-overflow:ellipsis" title="${esc(e.note)}">${esc(e.note)||'—'}</td>
+        <td><button class="del-btn" onclick="deleteEntry('${e.id}')" title="ลบ">✕</button></td>
+      </tr>
+    `).join('');
+  }
+
+  // pagination
+  const total = filtered.length;
+  const pages = Math.ceil(total / PAGE_SIZE);
+  document.getElementById('pg-info').textContent =
+    total === 0 ? '0 records' : `${start+1}–${Math.min(start+PAGE_SIZE,total)} of ${total}`;
+
+  const btns = document.getElementById('pg-btns');
+  let html = `<button class="pg-btn" onclick="goPage(${page-1})" ${page===0?'disabled':''}>‹ prev</button>`;
+  const lo = Math.max(0, page-2), hi = Math.min(pages-1, page+2);
+  for (let i = lo; i <= hi; i++) {
+    html += `<button class="pg-btn ${i===page?'active':''}" onclick="goPage(${i})">${i+1}</button>`;
+  }
+  html += `<button class="pg-btn" onclick="goPage(${page+1})" ${page>=pages-1?'disabled':''}>next ›</button>`;
+  btns.innerHTML = html;
+}
+
+function goPage(p) { page = p; renderTable(); }
+
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ──────────────────────────────────────────────
+//  KPI RENDER
+// ──────────────────────────────────────────────
+function renderKPI() {
+  const income  = entries.filter(e=>e.type==='income').reduce((s,e)=>s+e.amt, 0);
+  const expense = entries.filter(e=>e.type==='expense').reduce((s,e)=>s+e.amt, 0);
+  const balance = income - expense;
+  const rate    = income > 0 ? ((income-expense)/income*100) : null;
+
+  document.getElementById('kpi-balance').textContent = fmtShort(balance);
+  document.getElementById('kpi-balance').className   = 'kpi-value ' + (balance>=0?'pos':'neg');
+  document.getElementById('kpi-balance-sub').textContent = balance>=0 ? 'กำไรสุทธิ' : 'ขาดทุนสุทธิ';
+
+  document.getElementById('kpi-income').textContent  = fmtShort(income);
+  document.getElementById('kpi-income-sub').textContent = `${entries.filter(e=>e.type==='income').length} รายการ`;
+
+  document.getElementById('kpi-expense').textContent = fmtShort(expense);
+  document.getElementById('kpi-expense-sub').textContent = `${entries.filter(e=>e.type==='expense').length} รายการ`;
+
+  document.getElementById('kpi-rate').textContent = rate !== null ? rate.toFixed(1)+'%' : '—';
+  document.getElementById('kpi-rate').className   = 'kpi-value ' + (rate>=20?'pos':rate>=0?'neu':'neg');
+
+  // piggy bank = หยอดกระปุก - แตกกระปุก
+  const piggyIn  = entries.filter(e=>e.type==='expense' && e.cat==='หยอดกระปุก').reduce((s,e)=>s+e.amt,0);
+  const piggyOut = entries.filter(e=>e.type==='income'  && e.cat==='แตกกระปุก').reduce((s,e)=>s+e.amt,0);
+  const piggyBal = piggyIn - piggyOut;
+  const piggyCount = entries.filter(e=>e.cat==='หยอดกระปุก').length;
+  document.getElementById('kpi-piggy').textContent = fmtShort(piggyBal);
+  document.getElementById('kpi-piggy').style.color = piggyBal >= 0 ? 'var(--amber)' : 'var(--red)';
+  document.getElementById('kpi-piggy-sub').textContent = `หยอด ${piggyCount} ครั้ง`;
+}
+
+// ──────────────────────────────────────────────
+//  CATEGORY CHART
+// ──────────────────────────────────────────────
+const CAT_COLORS = ['#22d3a0','#60a5fa','#f87171','#fbbf24','#a78bfa','#34d399','#fb923c','#e879f9'];
+
+function renderCatChart() {
+  const exp = entries.filter(e=>e.type==='expense');
+  const el  = document.getElementById('cat-chart');
+  if (exp.length === 0) {
+    el.innerHTML = '<div style="font-family:var(--mono);font-size:.65rem;color:var(--muted);text-align:center;padding:1.5rem 0">no expense data</div>';
+    return;
+  }
+  const cats = {};
+  exp.forEach(e => cats[e.cat] = (cats[e.cat]||0) + e.amt);
+  const sorted = Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,7);
+  const max = sorted[0][1];
+  el.innerHTML = sorted.map(([name, val], i) => `
+    <div class="bar-row">
+      <div class="bar-label">${esc(name)}</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${(val/max*100).toFixed(1)}%;background:${CAT_COLORS[i%CAT_COLORS.length]}22;border-right:2px solid ${CAT_COLORS[i%CAT_COLORS.length]}"></div>
+      </div>
+      <div class="bar-val">${fmtShort(val)}</div>
+    </div>
+  `).join('');
+}
+
+// ──────────────────────────────────────────────
+//  CATEGORY FILTER DROPDOWN
+// ──────────────────────────────────────────────
+function renderCatFilter() {
+  const sel = document.getElementById('filter-cat');
+  const cur = sel.value;
+  const cats = [...new Set(entries.map(e=>e.cat))].sort();
+  sel.innerHTML = '<option value="">ALL CATS</option>' +
+    cats.map(c=>`<option value="${esc(c)}" ${c===cur?'selected':''}>${esc(c)}</option>`).join('');
+}
+
+// ──────────────────────────────────────────────
+//  TREND SPARKLINE (SVG)
+// ──────────────────────────────────────────────
+function renderTrend() {
+  const svg = document.getElementById('trend-svg');
+  const leg = document.getElementById('trend-legend');
+  const W = svg.parentElement.clientWidth || 580;
+  const H = 90;
+  const PAD = { top:8, right:10, bottom:20, left:8 };
+
+  // build last 6 months
+  const months = [];
+  const now = new Date();
+  for (let i=5; i>=0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    months.push({
+      key: `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,
+      label: d.toLocaleDateString('th-TH',{month:'short',year:'2-digit'}),
+      income: 0, expense: 0
+    });
+  }
+
+  entries.forEach(e => {
+    const mk = e.date.slice(0,7);
+    const m = months.find(m=>m.key===mk);
+    if (!m) return;
+    if (e.type==='income')  m.income  += e.amt;
+    if (e.type==='expense') m.expense += e.amt;
+  });
+
+  const maxVal = Math.max(...months.flatMap(m=>[m.income,m.expense]), 1);
+  const xStep  = (W - PAD.left - PAD.right) / (months.length - 1 || 1);
+  const yScale = (v) => PAD.top + (H - PAD.top - PAD.bottom) * (1 - v/maxVal);
+
+  function pts(key) {
+    return months.map((m,i) => `${PAD.left + i*xStep},${yScale(m[key])}`).join(' ');
+  }
+
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = `
+    <polyline points="${pts('income')}"  fill="none" stroke="var(--green)" stroke-width="1.5" stroke-linejoin="round"/>
+    <polyline points="${pts('expense')}" fill="none" stroke="var(--red)"   stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="4 2"/>
+    ${months.map((m,i) => {
+      const x = PAD.left + i*xStep;
+      return `
+        <circle cx="${x}" cy="${yScale(m.income)}"  r="2.5" fill="var(--green)"/>
+        <circle cx="${x}" cy="${yScale(m.expense)}" r="2.5" fill="var(--red)"/>
+        <text x="${x}" y="${H-2}" text-anchor="middle" fill="#475569" font-size="8" font-family="JetBrains Mono,monospace">${m.label}</text>
+      `;
+    }).join('')}
+  `;
+
+  leg.innerHTML = `
+    <span>─── income</span>
+    <span style="color:var(--red)">--- expense</span>
+    <span style="margin-left:auto">max: ${fmtShort(maxVal)}</span>
+  `;
+}
+
+// ──────────────────────────────────────────────
+//  EXPORT / IMPORT
+// ──────────────────────────────────────────────
+function exportCSV() {
+  const header = 'id,date,type,category,description,amount,note';
+  const rows = entries.map(e =>
+    [e.id, e.date, e.type, e.cat, `"${e.desc.replace(/"/g,'""')}"`, e.amt, `"${(e.note||'').replace(/"/g,'""')}"`].join(',')
+  );
+  const csv = '\uFEFF' + [header, ...rows].join('\n'); // BOM for Excel Thai
+  dl(csv, 'text/csv', `flowledger_${today()}.csv`);
+  toast('✓ exported CSV');
+}
+
+function exportJSON() {
+  dl(JSON.stringify(entries, null, 2), 'application/json', `flowledger_${today()}.json`);
+  toast('✓ exported JSON');
+}
+
+function importFile() { document.getElementById('import-input').click(); }
+
+function handleImport(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!Array.isArray(data)) throw new Error('invalid format');
+      // merge: skip duplicates by id
+      const existing = new Set(entries.map(e=>e.id));
+      let added = 0;
+      data.forEach(e => { if (!existing.has(e.id)) { entries.push(e); added++; } });
+      save();
+      applyFilters();
+      toast(`✓ นำเข้า ${added} รายการ`);
+    } catch(err) {
+      toast('⚠ ไฟล์ไม่ถูกต้อง');
+    }
+    e.target.value = '';
+  };
+  r.readAsText(f);
+}
+
+function dl(content, mime, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], {type: mime}));
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function clearAll() {
+  if (!confirm('ลบข้อมูลทั้งหมด? ไม่สามารถเรียกคืนได้')) return;
+  entries = [];
+  save();
+  applyFilters();
+  toast('✕ cleared all data');
+}
+
+function today() {
+  return new Date().toISOString().slice(0,10);
+}
+
+// ──────────────────────────────────────────────
+//  INIT
+// ──────────────────────────────────────────────
+document.getElementById('f-date').value = today();
+load();
+applyFilters();
+sortBy('date');
+
+window.addEventListener('resize', () => {
+  renderTrend();
+});
+</script>
+</body>
+</html>
